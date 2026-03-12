@@ -1,0 +1,560 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{% if object %}Редактирование{% else %}Создание{% endif %} объявления{% endblock %}
+
+{% block extra_css %}
+<!-- Подключаем SimpleMDE для красивого редактора с поддержкой Markdown и HTML -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/simplemde/latest/dist/simplemde.min.css">
+<style>
+    .CodeMirror, .CodeMirror-scroll {
+        min-height: 400px;
+    }
+    .editor-toolbar {
+        border-radius: 4px 4px 0 0;
+    }
+    .preview-area {
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        padding: 20px;
+        background-color: #fff;
+        min-height: 200px;
+        max-height: 500px;
+        overflow-y: auto;
+    }
+    .preview-area img {
+        max-width: 100%;
+        height: auto;
+        border-radius: 4px;
+        margin: 10px 0;
+    }
+    .preview-area iframe {
+        max-width: 100%;
+        border-radius: 4px;
+        margin: 10px 0;
+    }
+    .preview-area .video-embed {
+        position: relative;
+        padding-bottom: 56.25%;
+        height: 0;
+        overflow: hidden;
+        margin: 10px 0;
+    }
+    .preview-area .video-embed iframe {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+    }
+    .category-card {
+        cursor: pointer;
+        transition: all 0.3s;
+        border: 2px solid transparent;
+    }
+    .category-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+    .category-card.selected {
+        border-color: #007bff;
+        background-color: #f8f9ff;
+    }
+    .file-attachment {
+        border: 2px dashed #007bff;
+        border-radius: 8px;
+        padding: 20px;
+        text-align: center;
+        background-color: #f8f9fa;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+    .file-attachment:hover {
+        background-color: #e9ecef;
+        border-color: #0056b3;
+    }
+    .file-attachment i {
+        font-size: 2rem;
+        color: #007bff;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-10 offset-md-1">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h3 class="mb-0">
+                    {% if object %}
+                        <i class="bi bi-pencil-square me-2"></i>Редактирование объявления
+                    {% else %}
+                        <i class="bi bi-plus-circle me-2"></i>Создание нового объявления
+                    {% endif %}
+                </h3>
+            </div>
+            <div class="card-body">
+                <form method="post" id="announcementForm" enctype="multipart/form-data">
+                    {% csrf_token %}
+
+                    <!-- Заголовок -->
+                    <div class="mb-4">
+                        <label for="{{ form.title.id_for_label }}" class="form-label h5">
+                            <i class="bi bi-heading me-2"></i>Заголовок объявления
+                        </label>
+                        {{ form.title.errors }}
+                        <input type="text"
+                               name="{{ form.title.name }}"
+                               id="{{ form.title.id_for_label }}"
+                               class="form-control form-control-lg {% if form.title.errors %}is-invalid{% endif %}"
+                               value="{% if form.title.value %}{{ form.title.value }}{% endif %}"
+                               placeholder="Введите заголовок объявления..."
+                               required>
+                    </div>
+
+                    <!-- Категория (визуальный выбор) -->
+                    <div class="mb-4">
+                        <label class="form-label h5">
+                            <i class="bi bi-tags me-2"></i>Выберите категорию
+                        </label>
+                        {{ form.category.errors }}
+                        <div class="row row-cols-2 row-cols-md-3 row-cols-lg-5 g-3 mt-2">
+                            {% for value, label in form.category.field.choices %}
+                                <div class="col">
+                                    <div class="card category-card h-100 {% if form.category.value == value %}selected{% endif %}"
+                                         data-category="{{ value }}"
+                                         onclick="selectCategory('{{ value }}', this)">
+                                        <div class="card-body text-center p-3">
+                                            {% if value == 'tanks' %}
+                                                <i class="bi bi-shield-shaded display-4 text-primary"></i>
+                                            {% elif value == 'healers' %}
+                                                <i class="bi bi-heart-pulse display-4 text-success"></i>
+                                            {% elif value == 'dd' %}
+                                                <i class="bi bi-lightning-charge display-4 text-warning"></i>
+                                            {% elif value == 'merchants' %}
+                                                <i class="bi bi-cash-coin display-4 text-info"></i>
+                                            {% elif value == 'guildmasters' %}
+                                                <i class="bi bi-building display-4 text-secondary"></i>
+                                            {% elif value == 'questgivers' %}
+                                                <i class="bi bi-star display-4 text-danger"></i>
+                                            {% elif value == 'blacksmiths' %}
+                                                <i class="bi bi-hammer display-4 text-dark"></i>
+                                            {% elif value == 'leatherworkers' %}
+                                                <i class="bi bi-scissors display-4 text-warning"></i>
+                                            {% elif value == 'alchemists' %}
+                                                <i class="bi bi-flask display-4 text-success"></i>
+                                            {% elif value == 'spellmasters' %}
+                                                <i class="bi bi-magic display-4 text-purple" style="color: #6f42c1;"></i>
+                                            {% else %}
+                                                <i class="bi bi-question-circle display-4 text-secondary"></i>
+                                            {% endif %}
+                                            <h6 class="mt-2">{{ label }}</h6>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        <!-- Скрытое поле для хранения выбранной категории -->
+                        <input type="hidden" name="{{ form.category.name }}" id="{{ form.category.id_for_label }}"
+                               value="{% if form.category.value %}{{ form.category.value }}{% endif %}">
+                    </div>
+
+                    <!-- Текст объявления с редактором -->
+                    <div class="mb-4">
+                        <label for="{{ form.content.id_for_label }}" class="form-label h5">
+                            <i class="bi bi-file-text me-2"></i>Содержание объявления
+                        </label>
+                        {{ form.content.errors }}
+                        <div class="mb-2">
+                            <small class="text-muted">
+                                <i class="bi bi-info-circle me-1"></i>
+                                Вы можете использовать HTML теги для форматирования текста, вставки изображений и видео.
+                                Например: &lt;img src="URL"&gt; или &lt;iframe src="URL"&gt;&lt;/iframe&gt;
+                            </small>
+                        </div>
+                        <textarea name="{{ form.content.name }}"
+                                  id="{{ form.content.id_for_label }}"
+                                  class="form-control {% if form.content.errors %}is-invalid{% endif %}"
+                                  rows="15">{% if form.content.value %}{{ form.content.value }}{% endif %}</textarea>
+                    </div>
+
+                    <!-- Кнопки для вставки медиа -->
+                    <div class="mb-4">
+                        <div class="btn-group" role="group">
+                            <button type="button" class="btn btn-outline-primary" onclick="insertImage()">
+                                <i class="bi bi-image me-1"></i>Вставить изображение
+                            </button>
+                            <button type="button" class="btn btn-outline-danger" onclick="insertVideo()">
+                                <i class="bi bi-camera-reel me-1"></i>Вставить видео
+                            </button>
+                            <button type="button" class="btn btn-outline-success" onclick="attachFile()">
+                                <i class="bi bi-paperclip me-1"></i>Прикрепить файл
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Предварительный просмотр -->
+                    <div class="mb-4">
+                        <div class="card">
+                            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-eye me-2"></i>Предварительный просмотр
+                                </h5>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="updatePreview()">
+                                    <i class="bi bi-arrow-repeat me-1"></i>Обновить
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div id="preview" class="preview-area">
+                                    <!-- Здесь будет отображаться предпросмотр -->
+                                    {% if form.content.value %}
+                                        {{ form.content.value|safe }}
+                                    {% else %}
+                                        <p class="text-muted text-center my-5">Введите текст объявления для предпросмотра</p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Кнопки отправки -->
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="bi bi-check-circle me-2"></i>
+                                {% if object %}Сохранить изменения{% else %}Опубликовать объявление{% endif %}
+                            </button>
+                            <a href="{% if object %}{% url 'announcement_detail' object.pk %}{% else %}{% url 'announcement_list' %}{% endif %}"
+                               class="btn btn-outline-secondary btn-lg ms-2">
+                                <i class="bi bi-x-circle me-2"></i>Отмена
+                            </a>
+                        </div>
+                        {% if object %}
+                            <a href="{% url 'announcement_delete' object.pk %}"
+                               class="btn btn-outline-danger btn-lg"
+                               onclick="return confirm('Вы уверены, что хотите удалить это объявление?')">
+                                <i class="bi bi-trash me-2"></i>Удалить
+                            </a>
+                        {% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно для прикрепления файла -->
+<div class="modal fade" id="fileModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Прикрепить файл</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Выберите файл</label>
+                    <input type="file" class="form-control" id="fileInput" name="file_input">
+                    <small class="text-muted">Максимальный размер: 10 MB</small>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Описание файла (необязательно)</label>
+                    <input type="text" class="form-control" id="fileDescription" placeholder="Краткое описание файла">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-primary" onclick="addFileToEditor()">Прикрепить</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Скрытые поля для отправки файлов на сервер -->
+<div id="fileUploads">
+    <!-- Сюда будут добавляться скрытые поля для файлов -->
+</div>
+
+<!-- Модальное окно для вставки видео -->
+<div class="modal fade" id="videoModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Вставить видео</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">URL видео (YouTube, Vimeo)</label>
+                    <input type="url" class="form-control" id="videoUrl" placeholder="https://www.youtube.com/watch?v=...">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Размер видео</label>
+                    <div class="row">
+                        <div class="col">
+                            <input type="number" class="form-control" id="videoWidth" placeholder="Ширина" value="560">
+                        </div>
+                        <div class="col">
+                            <input type="number" class="form-control" id="videoHeight" placeholder="Высота" value="315">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-primary" onclick="addVideoToEditor()">Вставить</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно для прикрепления файла -->
+<div class="modal fade" id="fileModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Прикрепить файл</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Выберите файл</label>
+                    <input type="file" class="form-control" id="fileInput">
+                    <small class="text-muted">Максимальный размер: 10 MB</small>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Описание файла (необязательно)</label>
+                    <input type="text" class="form-control" id="fileDescription" placeholder="Краткое описание файла">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-primary" onclick="addFileToEditor()">Прикрепить</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Подключаем SimpleMDE (опционально, можно не использовать если нужен простой HTML редактор) -->
+<!-- <script src="https://cdn.jsdelivr.net/simplemde/latest/dist/simplemde.min.js"></script> -->
+
+<script>
+    // Функция для выбора категории
+    function selectCategory(value, element) {
+        // Убираем выделение со всех карточек
+        document.querySelectorAll('.category-card').forEach(card => {
+            card.classList.remove('selected');
+        });
+        // Выделяем выбранную карточку
+        element.classList.add('selected');
+        // Устанавливаем значение в скрытое поле
+        document.getElementById('{{ form.category.id_for_label }}').value = value;
+    }
+
+    // Функция для обновления предпросмотра
+    function updatePreview() {
+        const content = document.getElementById('{{ form.content.id_for_label }}').value;
+        const preview = document.getElementById('preview');
+
+        if (content.trim() === '') {
+            preview.innerHTML = '<p class="text-muted text-center my-5">Введите текст объявления для предпросмотра</p>';
+        } else {
+            preview.innerHTML = content;
+
+            // Оборачиваем iframe в контейнер для responsive
+            preview.querySelectorAll('iframe').forEach(iframe => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'video-embed';
+                iframe.parentNode.insertBefore(wrapper, iframe);
+                wrapper.appendChild(iframe);
+            });
+        }
+    }
+
+    // Автоматическое обновление предпросмотра при вводе текста
+    document.getElementById('{{ form.content.id_for_label }}').addEventListener('input', function() {
+        // Используем debounce чтобы не обновлять слишком часто
+        clearTimeout(window.previewTimeout);
+        window.previewTimeout = setTimeout(updatePreview, 500);
+    });
+
+    // Функция для вставки изображения
+    function insertImage() {
+        var modal = new bootstrap.Modal(document.getElementById('imageModal'));
+        modal.show();
+    }
+
+    // Функция для добавления изображения в редактор
+    function addImageToEditor() {
+        var url = document.getElementById('imageUrl').value;
+        if (url) {
+            var textarea = document.getElementById('{{ form.content.id_for_label }}');
+            var start = textarea.selectionStart;
+            var end = textarea.selectionEnd;
+            var text = textarea.value;
+            var selectedText = text.substring(start, end);
+
+            var imageHtml = selectedText ?
+                `<img src="${url}" alt="${selectedText}">` :
+                `<img src="${url}" alt="Изображение">`;
+
+            textarea.value = text.substring(0, start) + imageHtml + text.substring(end);
+
+            // Обновляем предпросмотр
+            updatePreview();
+
+            var modal = bootstrap.Modal.getInstance(document.getElementById('imageModal'));
+            modal.hide();
+            document.getElementById('imageUrl').value = '';
+        }
+    }
+
+    // Функция для вставки видео
+    function insertVideo() {
+        var modal = new bootstrap.Modal(document.getElementById('videoModal'));
+        modal.show();
+    }
+
+    // Функция для добавления видео в редактор
+    function addVideoToEditor() {
+        var url = document.getElementById('videoUrl').value;
+        var width = document.getElementById('videoWidth').value || 560;
+        var height = document.getElementById('videoHeight').value || 315;
+
+        if (url) {
+            var videoId = extractVideoId(url);
+            var embedCode = '';
+
+            if (videoId) {
+                if (url.includes('youtube.com') || url.includes('youtu.be')) {
+                    embedCode = `<iframe width="${width}" height="${height}" src="https://www.youtube.com/embed/${videoId}" frameborder="0" allowfullscreen></iframe>`;
+                } else if (url.includes('vimeo.com')) {
+                    embedCode = `<iframe src="https://player.vimeo.com/video/${videoId}" width="${width}" height="${height}" frameborder="0" allowfullscreen></iframe>`;
+                }
+            }
+
+            if (embedCode) {
+                var textarea = document.getElementById('{{ form.content.id_for_label }}');
+                var start = textarea.selectionStart;
+                var end = textarea.selectionEnd;
+                var text = textarea.value;
+
+                textarea.value = text.substring(0, start) + '\n' + embedCode + '\n' + text.substring(end);
+
+                // Обновляем предпросмотр
+                updatePreview();
+            }
+
+            var modal = bootstrap.Modal.getInstance(document.getElementById('videoModal'));
+            modal.hide();
+            document.getElementById('videoUrl').value = '';
+        }
+    }
+
+    // Функция для прикрепления файла
+    // Функция для прикрепления файла
+function attachFile() {
+    var modal = new bootstrap.Modal(document.getElementById('fileModal'));
+    modal.show();
+}
+
+// Функция для добавления файла в форму
+function addFileToEditor() {
+    var fileInput = document.getElementById('fileInput');
+    var description = document.getElementById('fileDescription').value;
+
+    if (fileInput.files.length > 0) {
+        var file = fileInput.files[0];
+        var fileName = file.name;
+
+        // Создаем FormData для отправки файла
+        var formData = new FormData();
+        formData.append('files', file);
+        formData.append('file_descriptions', description);
+
+        // Добавляем скрытые поля в форму
+        var form = document.getElementById('announcementForm');
+
+        // Добавляем поле для файла
+        var fileField = document.createElement('input');
+        fileField.type = 'file';
+        fileField.name = 'files';
+        fileField.style.display = 'none';
+
+        // Создаем новый FileList для этого поля
+        var dataTransfer = new DataTransfer();
+        dataTransfer.items.add(file);
+        fileField.files = dataTransfer.files;
+
+        form.appendChild(fileField);
+
+        // Добавляем поле для описания
+        var descField = document.createElement('input');
+        descField.type = 'hidden';
+        descField.name = 'file_descriptions';
+        descField.value = description;
+        form.appendChild(descField);
+
+        // Добавляем информацию о файле в текстовое поле для отображения
+        var textarea = document.getElementById('{{ form.content.id_for_label }}');
+        var fileHtml = description ?
+            `\n[Прикрепленный файл: ${fileName} - ${description}]\n` :
+            `\n[Прикрепленный файл: ${fileName}]\n`;
+
+        textarea.value += fileHtml;
+
+        // Обновляем предпросмотр
+        updatePreview();
+
+        // Закрываем модальное окно
+        var modal = bootstrap.Modal.getInstance(document.getElementById('fileModal'));
+        modal.hide();
+
+        // Очищаем поля
+        fileInput.value = '';
+        document.getElementById('fileDescription').value = '';
+
+        // Показываем сообщение
+        alert('Файл "' + fileName + '" будет прикреплен к объявлению после сохранения.');
+    }
+}
+
+
+    // Функция для извлечения ID видео из URL
+    function extractVideoId(url) {
+        var regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+        var match = url.match(regExp);
+
+        if (match && match[2].length == 11) {
+            return match[2];
+        } else {
+            // Проверка для Vimeo
+            var vimeoRegExp = /vimeo.com\/(\d+)/;
+            var vimeoMatch = url.match(vimeoRegExp);
+            if (vimeoMatch) {
+                return vimeoMatch[1];
+            }
+        }
+        return null;
+    }
+
+    // Предзаполнение категории при редактировании
+    document.addEventListener('DOMContentLoaded', function() {
+        var currentCategory = document.getElementById('{{ form.category.id_for_label }}').value;
+        if (currentCategory) {
+            // Находим карточку с этой категорией и выделяем её
+            var cards = document.querySelectorAll('.category-card');
+            cards.forEach(function(card) {
+                if (card.dataset.category === currentCategory) {
+                    card.classList.add('selected');
+                }
+            });
+        }
+
+        // Инициализируем предпросмотр при загрузке страницы
+        updatePreview();
+    });
+</script>
+{% endblock %}

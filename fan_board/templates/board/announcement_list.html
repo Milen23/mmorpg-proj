@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+
+{% block title %}Все объявления{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Боковая панель с категориями -->
+    <div class="col-md-3">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">Категории</h5>
+            </div>
+            <div class="list-group list-group-flush">
+                <a href="{% url 'announcement_list' %}"
+                   class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {% if not current_category %}active{% endif %}">
+                    Все категории
+
+                </a>
+                {% for value, label in categories %}
+                    <a href="?category={{ value }}"
+                       class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {% if current_category == value %}active{% endif %}">
+                        {{ label }}
+
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Информация о пользователе для неавторизованных -->
+        {% if not user.is_authenticated %}
+            <div class="card mt-3 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title">Хотите создать объявление?</h5>
+                    <p class="card-text">Зарегистрируйтесь или войдите, чтобы создавать объявления и оставлять отклики.</p>
+                    <a href="{% url 'register' %}" class="btn btn-primary btn-sm">Регистрация</a>
+                    <a href="{% url 'login' %}" class="btn btn-outline-primary btn-sm">Вход</a>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Основной контент - список объявлений -->
+    <div class="col-md-9">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h2">Объявления</h1>
+            {% if user.is_authenticated %}
+                <a href="{% url 'announcement_create' %}" class="btn btn-success">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-plus-circle me-1" viewBox="0 0 16 16">
+                        <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
+                        <path d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"/>
+                    </svg>
+                    Создать объявление
+                </a>
+            {% endif %}
+        </div>
+
+        {% if announcements %}
+            {% for announcement in announcements %}
+                <div class="card mb-3 shadow-sm hover-shadow">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <h5 class="card-title mb-1">
+                                    <a href="{% url 'announcement_detail' announcement.pk %}" class="text-decoration-none text-dark">
+                                        {{ announcement.title }}
+                                    </a>
+                                </h5>
+                                <div class="mb-2">
+                                    <span class="badge bg-primary me-1">{{ announcement.get_category_display }}</span>
+                                    <small class="text-muted">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" class="bi bi-person me-1" viewBox="0 0 16 16">
+                                            <path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm2-3a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm4 8c0 1-1 1-1 1H3s-1 0-1-1 1-4 6-4 6 3 6 4zm-1-.004c-.001-.246-.154-.986-.832-1.664C11.516 10.68 10.289 10 8 10c-2.29 0-3.516.68-4.168 1.332-.678.678-.83 1.418-.832 1.664h10z"/>
+                                        </svg>
+                                        {{ announcement.author.username }}
+                                    </small>
+                                    <small class="text-muted ms-2">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" class="bi bi-clock me-1" viewBox="0 0 16 16">
+                                            <path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71V3.5z"/>
+                                            <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0z"/>
+                                        </svg>
+                                        {{ announcement.created_at|date:"d.m.Y H:i" }}
+                                    </small>
+                                </div>
+                                <p class="card-text">{{ announcement.content|striptags|truncatewords:30 }}</p>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-secondary">
+                                    Откликов: {{ announcement.responses.count }}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="mt-2">
+                            <a href="{% url 'announcement_detail' announcement.pk %}" class="btn btn-sm btn-outline-primary">Читать далее</a>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+
+            <!-- Пагинация -->
+            {% if is_paginated %}
+                <nav aria-label="Page navigation" class="mt-4">
+                    <ul class="pagination justify-content-center">
+                        {% if page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if current_category %}&category={{ current_category }}{% endif %}" aria-label="Previous">
+                                    <span aria-hidden="true">&laquo;</span>
+                                </a>
+                            </li>
+                        {% endif %}
+
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if page_obj.number == num %}
+                                <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ num }}{% if current_category %}&category={{ current_category }}{% endif %}">{{ num }}</a>
+                                </li>
+                            {% endif %}
+                        {% endfor %}
+
+                        {% if page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if current_category %}&category={{ current_category }}{% endif %}" aria-label="Next">
+                                    <span aria-hidden="true">&raquo;</span>
+                                </a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            {% endif %}
+        {% else %}
+            <div class="alert alert-info text-center py-5">
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="currentColor" class="bi bi-info-circle mb-3" viewBox="0 0 16 16">
+                    <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
+                    <path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533L8.93 6.588zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/>
+                </svg>
+                <h3>Пока нет объявлений</h3>
+                <p class="mb-0">Будьте первым, кто создаст объявление!</p>
+                {% if user.is_authenticated %}
+                    <a href="{% url 'announcement_create' %}" class="btn btn-primary mt-3">Создать объявление</a>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

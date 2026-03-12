@@ -1,0 +1,293 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ announcement.title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .announcement-content {
+        font-size: 1.1rem;
+        line-height: 1.8;
+    }
+    .announcement-content img {
+        max-width: 100%;
+        height: auto;
+        border-radius: 8px;
+        margin: 1rem 0;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    .announcement-content iframe {
+        max-width: 100%;
+        border-radius: 8px;
+        margin: 1rem 0;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    .announcement-content .video-embed {
+        position: relative;
+        padding-bottom: 56.25%;
+        height: 0;
+        overflow: hidden;
+        margin: 1rem 0;
+    }
+    .announcement-content .video-embed iframe {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+    }
+    .announcement-content blockquote {
+        border-left: 4px solid #007bff;
+        padding-left: 1rem;
+        color: #666;
+        font-style: italic;
+        margin: 1rem 0;
+    }
+    .announcement-content table {
+        width: 100%;
+        margin: 1rem 0;
+        border-collapse: collapse;
+    }
+    .announcement-content th,
+    .announcement-content td {
+        padding: 0.5rem;
+        border: 1px solid #dee2e6;
+    }
+    .announcement-content th {
+        background-color: #f8f9fa;
+    }
+    .response-card {
+        transition: all 0.3s;
+    }
+    .response-card:hover {
+        transform: translateX(5px);
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    .response-card.accepted {
+        border-left: 4px solid #28a745;
+        background-color: #f8fff9;
+    }
+    .category-badge {
+        font-size: 0.9rem;
+        padding: 0.5rem 1rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8 mx-auto">
+        <!-- Навигация -->
+        <nav aria-label="breadcrumb" class="mb-4">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'announcement_list' %}" class="text-decoration-none">Главная</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'announcement_list' %}?category={{ announcement.category }}" class="text-decoration-none">{{ announcement.get_category_display }}</a></li>
+                <li class="breadcrumb-item active" aria-current="page">{{ announcement.title|truncatechars:50 }}</li>
+            </ol>
+        </nav>
+
+        <!-- Основное объявление -->
+        <div class="card shadow mb-4">
+            <div class="card-header bg-primary text-white py-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h1 class="h3 mb-0">{{ announcement.title }}</h1>
+                    <span class="badge bg-light text-dark category-badge">
+                        <i class="bi bi-tag me-1"></i>{{ announcement.get_category_display }}
+                    </span>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- Информация об авторе -->
+                <div class="d-flex align-items-center mb-4 pb-3 border-bottom">
+                    <div class="flex-shrink-0">
+                        <div class="bg-secondary text-white rounded-circle d-flex align-items-center justify-content-center"
+                             style="width: 50px; height: 50px; font-size: 1.5rem;">
+                            {{ announcement.author.username|first|upper }}
+                        </div>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <h5 class="mb-1">{{ announcement.author.username }}</h5>
+                        <div class="text-muted small">
+                            <i class="bi bi-calendar3 me-1"></i>{{ announcement.created_at|date:"d.m.Y H:i" }}
+                            {% if announcement.updated_at != announcement.created_at %}
+                                <span class="ms-2"><i class="bi bi-pencil-square me-1"></i>обновлено {{ announcement.updated_at|date:"d.m.Y H:i" }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% if user == announcement.author %}
+                        <div class="btn-group">
+                            <a href="{% url 'announcement_edit' announcement.pk %}" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-pencil"></i> Редактировать
+                            </a>
+                            <a href="{% url 'announcement_delete' announcement.pk %}" class="btn btn-outline-danger btn-sm"
+                               onclick="return confirm('Вы уверены, что хотите удалить это объявление?')">
+                                <i class="bi bi-trash"></i> Удалить
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Содержание объявления -->
+                <div class="announcement-content">
+                    {{ announcement.content|safe }}
+                </div>
+                <!-- Прикрепленные файлы -->
+                {% if announcement.files.all %}
+                    <div class="mt-4">
+                        <h5 class="mb-3">
+                            <i class="bi bi-paperclip me-2"></i>Прикрепленные файлы
+                        </h5>
+                        <div class="list-group">
+                            {% for file in announcement.files.all %}
+                                <a href="{% url 'download_file' file.pk %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <i class="bi bi-file-earmark me-2"></i>
+                                        <strong>{{ file.filename }}</strong>
+                                        {% if file.description %}
+                                            <br><small class="text-muted">{{ file.description }}</small>
+                                        {% endif %}
+                                        <br><small class="text-muted">Загружен: {{ file.uploaded_at|date:"d.m.Y H:i" }}</small>
+                                    </div>
+                                    <span class="badge bg-primary rounded-pill">
+                                        <i class="bi bi-download"></i> Скачать
+                                    </span>
+                                </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Форма отклика (для авторизованных пользователей, кроме автора) -->
+        {% if user.is_authenticated and user != announcement.author %}
+            <div class="card shadow mb-4">
+                <div class="card-header bg-success text-white">
+                    <h4 class="h5 mb-0"><i class="bi bi-chat-dots me-2"></i>Оставить отклик</h4>
+                </div>
+                <div class="card-body">
+                    <form method="post" action="{% url 'announcement_detail' announcement.pk %}">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            {{ response_form.text }}
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <button type="submit" class="btn btn-success">
+                                <i class="bi bi-send me-2"></i>Отправить отклик
+                            </button>
+                            <small class="text-muted">
+                                <i class="bi bi-info-circle me-1"></i>
+                                Отклик увидит только автор объявления
+                            </small>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        {% endif %}
+
+        <!-- Список откликов (только для автора) -->
+        {% if user == announcement.author %}
+            <div class="card shadow">
+                <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                    <h4 class="h5 mb-0"><i class="bi bi-chat-text me-2"></i>Отклики на объявление ({{ announcement.responses.count }})</h4>
+                    <div>
+                        <select class="form-select form-select-sm bg-light" onchange="filterResponses(this.value)">
+                            <option value="all">Все отклики</option>
+                            <option value="new">Новые</option>
+                            <option value="accepted">Принятые</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if announcement.responses.all %}
+                        <div class="response-list">
+                            {% for response in announcement.responses.all %}
+                                <div class="response-card card mb-3 {% if response.is_accepted %}accepted{% endif %}"
+                                     data-status="{% if response.is_accepted %}accepted{% else %}new{% endif %}">
+                                    <div class="card-body">
+                                        <div class="d-flex">
+                                            <div class="flex-shrink-0">
+                                                <div class="bg-secondary text-white rounded-circle d-flex align-items-center justify-content-center"
+                                                     style="width: 40px; height: 40px;">
+                                                    {{ response.author.username|first|upper }}
+                                                </div>
+                                            </div>
+                                            <div class="flex-grow-1 ms-3">
+                                                <div class="d-flex justify-content-between align-items-start">
+                                                    <div>
+                                                        <h6 class="mb-1">{{ response.author.username }}</h6>
+                                                        <small class="text-muted">
+                                                            <i class="bi bi-clock me-1"></i>{{ response.created_at|date:"d.m.Y H:i" }}
+                                                        </small>
+                                                    </div>
+                                                    <div class="btn-group btn-group-sm">
+                                                        {% if not response.is_accepted %}
+                                                            <a href="{% url 'accept_response' response.pk %}"
+                                                               class="btn btn-outline-success"
+                                                               onclick="return confirm('Принять этот отклик? Автору будет отправлено уведомление.')">
+                                                                <i class="bi bi-check-lg"></i> Принять
+                                                            </a>
+                                                        {% else %}
+                                                            <span class="badge bg-success me-2 d-flex align-items-center">
+                                                                <i class="bi bi-check-circle me-1"></i>Принят
+                                                            </span>
+                                                        {% endif %}
+                                                        <a href="{% url 'delete_response' response.pk %}"
+                                                           class="btn btn-outline-danger"
+                                                           onclick="return confirm('Удалить этот отклик?')">
+                                                            <i class="bi bi-trash"></i>
+                                                        </a>
+                                                    </div>
+                                                </div>
+                                                <p class="mt-2 mb-0">{{ response.text }}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="bi bi-chat display-1 text-muted"></i>
+                            <p class="mt-3 text-muted">Пока нет откликов на это объявление</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Функция для фильтрации откликов
+    function filterResponses(status) {
+        const responses = document.querySelectorAll('.response-card');
+        responses.forEach(response => {
+            if (status === 'all') {
+                response.style.display = 'block';
+            } else if (status === 'new' && response.dataset.status === 'new') {
+                response.style.display = 'block';
+            } else if (status === 'accepted' && response.dataset.status === 'accepted') {
+                response.style.display = 'block';
+            } else {
+                response.style.display = 'none';
+            }
+        });
+    };
+
+    function topFunction() {
+        document.body.scrollTop = 0;
+        document.documentElement.scrollTop = 0;
+    }
+
+    // Автоматическое определение ссылок в откликах
+    document.querySelectorAll('.response-card p').forEach(p => {
+        const text = p.innerHTML;
+        const urlRegex = /(https?:\/\/[^\s]+)/g;
+        p.innerHTML = text.replace(urlRegex, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+    });
+</script>
+{% endblock %}

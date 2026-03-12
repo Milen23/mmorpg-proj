@@ -1,0 +1,25 @@
+.hover-shadow:hover {
+    box-shadow: 0 .5rem 1rem rgba(0,0,0,.15)!important;
+    transition: box-shadow .3s ease-in-out;
+}
+
+.announcement-content img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+    margin: 1rem 0;
+}
+
+.announcement-content iframe {
+    max-width: 100%;
+    border-radius: 8px;
+    margin: 1rem 0;
+}
+
+.card {
+    transition: transform .2s ease-in-out;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+}
